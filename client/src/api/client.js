@@ -24,8 +24,10 @@ api.interceptors.response.use(
   (err) => {
     if (err.response?.status === 401 && localStorage.getItem(TOKEN_KEY) && !err.config?.url?.endsWith('/auth/login')) {
       localStorage.removeItem(TOKEN_KEY);
-      if (window.location.pathname.startsWith('/admin') && !window.location.pathname.endsWith('/login')) {
-        window.location.assign('/admin/login');
+     if (window.location.hash.startsWith('#/admin') && !window.location.hash.endsWith('/login')) {
+  window.location.hash = '#/admin/login';
+
+
       }
     }
     err.userMessage = err.response?.data?.message || err.message;
