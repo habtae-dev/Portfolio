@@ -39,7 +39,7 @@ cd portfolio
 cp server/.env.example server/.env      # set JWT_SECRET, MONGODB_URI, ADMIN_EMAIL, ADMIN_PASSWORD
 npm --prefix server install
 npm --prefix server run seed            # idempotent; use `seed:fresh` to wipe and re-seed
-npm --prefix server run dev             # API on http://localhost:5000
+npm --prefix server run dev             # API on https://portfolio-fo01.onrender.com
 ```
 Then, from the repo root:
 ```bash
