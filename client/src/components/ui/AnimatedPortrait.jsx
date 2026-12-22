@@ -18,19 +18,34 @@ function Monogram({ name }) {
   );
 }
 
-/** preset: static | tilt | tilt-breathe | shader. Falls back to static on low-power / reduced motion. */
-export default function AnimatedPortrait({ src, clip, alt = '', name = '', preset = 'tilt-breathe', className = '', aspect = '4 / 5', priority = false }) {
+/** preset: static | tilt | tilt-breathe | shader. Set mobileBackdrop for <sm hero text background. */
+export default function AnimatedPortrait({
+  src,
+  clip,
+  alt = '',
+  name = '',
+  preset = 'tilt-breathe',
+  className = '',
+  aspect = '4 / 5',
+  priority = false,
+  mobileBackdrop = false,
+}) {
   const caps = useCapabilities();
   const boxRef = useRef(null);
   const [inView, setInView] = useState(true);
+  const [imgFailed, setImgFailed] = useState(false);
   const image = assetUrl(src);
   const video = assetUrl(clip);
 
-  const motionOK = !caps.reducedMotion && !caps.lowPower;
+  useEffect(() => {
+    setImgFailed(false);
+  }, [image]);
+
+  const motionOK = !caps.reducedMotion;
   const effective = !motionOK ? 'static' : preset;
   const tilt = effective !== 'static';
   const breathe = effective === 'tilt-breathe';
-  const shader = effective === 'shader' && caps.allow3D && !!image;
+  const shader = effective === 'shader' && caps.allow3D && caps.finePointer && !!image && !imgFailed;
 
   const mx = useMotionValue(0); const my = useMotionValue(0);
   const sx = useSpring(mx, { stiffness: 110, damping: 18, mass: 0.6 });
@@ -53,47 +68,79 @@ export default function AnimatedPortrait({ src, clip, alt = '', name = '', prese
   useEffect(() => {
     if (!tilt || !inView) return undefined;
     const el = boxRef.current;
-    if (caps.finePointer) {
-      const move = (e) => {
-        const r = el.getBoundingClientRect();
-        mx.set(clamp((e.clientX - (r.left + r.width / 2)) / (r.width * 1.6), -0.5, 0.5));
-        my.set(clamp((e.clientY - (r.top + r.height / 2)) / (r.height * 1.6), -0.5, 0.5));
-      };
-      const leave = () => { mx.set(0); my.set(0); };
-      window.addEventListener('pointermove', move, { passive: true });
-      document.documentElement.addEventListener('pointerleave', leave);
-      return () => { window.removeEventListener('pointermove', move); document.documentElement.removeEventListener('pointerleave', leave); };
-    }
-    let raf; const t0 = performance.now(); // touch devices: gentle autonomous sway
-    const sway = (t) => { const s = (t - t0) / 1000; mx.set(Math.sin(s * 0.7) * 0.25); my.set(Math.cos(s * 0.5) * 0.18); raf = requestAnimationFrame(sway); };
-    raf = requestAnimationFrame(sway);
-    return () => cancelAnimationFrame(raf);
-  }, [tilt, inView, caps.finePointer, mx, my]);
+    if (!el) return undefined;
+
+    const updateFromClient = (clientX, clientY) => {
+      const r = el.getBoundingClientRect();
+      mx.set(clamp((clientX - (r.left + r.width / 2)) / (r.width * 1.2), -0.5, 0.5));
+      my.set(clamp((clientY - (r.top + r.height / 2)) / (r.height * 1.2), -0.5, 0.5));
+    };
+
+    const onPointerMove = (e) => {
+      if (e.pointerType === 'mouse' || e.pointerType === 'touch' || e.pointerType === 'pen') {
+        updateFromClient(e.clientX, e.clientY);
+      }
+    };
+
+    const onPointerLeave = () => {
+      mx.set(0);
+      my.set(0);
+    };
+
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    el.addEventListener('pointerleave', onPointerLeave);
+    el.addEventListener('pointercancel', onPointerLeave);
+
+    return () => {
+      window.removeEventListener('pointermove', onPointerMove);
+      el.removeEventListener('pointerleave', onPointerLeave);
+      el.removeEventListener('pointercancel', onPointerLeave);
+    };
+  }, [tilt, inView, mx, my]);
 
   const plainImg = (
-    <img src={image} alt={alt} draggable={false} loading={priority ? 'eager' : 'lazy'} decoding="async"
-      className={`h-full w-full object-cover ${breathe ? 'animate-breathe' : ''}`} />
+    <img
+      src={image}
+      alt={alt}
+      draggable={false}
+      loading={priority ? 'eager' : 'lazy'}
+      decoding="async"
+      onError={() => setImgFailed(true)}
+      className={`h-full w-full object-cover object-top ${breathe ? 'animate-breathe' : ''}`}
+    />
   );
+
+  const hasImage = !!image && !imgFailed;
+
+  if (mobileBackdrop) {
+    if (!hasImage) return null;
+    return (
+      <div className={`pointer-events-none relative h-full w-full overflow-hidden ${className}`} aria-hidden="true">
+        {plainImg}
+        <div className="absolute inset-0 bg-gradient-to-b from-canvas/90 via-canvas/80 to-canvas/95 backdrop-blur-[2px]" />
+      </div>
+    );
+  }
 
   return (
     <div className={`relative [perspective:1200px] ${className}`}>
       <motion.div
         ref={boxRef}
         style={tilt ? { rotateX, rotateY, transformStyle: 'preserve-3d', aspectRatio: aspect } : { aspectRatio: aspect }}
-        className="relative overflow-hidden rounded-[28px] bg-stone-100 shadow-lift ring-1 ring-hairline will-change-transform"
-        role={image ? undefined : 'img'} aria-label={image ? undefined : alt || name}
+        className="relative overflow-hidden rounded-[28px] bg-stone-100 shadow-lift ring-1 ring-hairline will-change-transform touch-pan-y"
+        role={hasImage ? undefined : 'img'} aria-label={hasImage ? undefined : alt || name}
       >
         <motion.div className="absolute inset-[-7%]" style={tilt ? { x: px, y: py } : undefined}>
-          {!image && <Monogram name={name} />}
-          {image && shader && (
+          {!hasImage && <Monogram name={name} />}
+          {hasImage && shader && (
             <ErrorBoundary fallback={plainImg}>
               <Suspense fallback={plainImg}><ShaderPortrait src={image} active={inView} boxRef={boxRef} /></Suspense>
             </ErrorBoundary>
           )}
-          {image && !shader && plainImg}
-          {image && video && motionOK && !shader && (
-            <video src={video} poster={image} muted loop autoPlay playsInline preload="none" aria-hidden="true"
-              className="absolute inset-0 h-full w-full object-cover" />
+          {hasImage && !shader && plainImg}
+          {hasImage && video && motionOK && !shader && (
+            <video src={video} poster={image} muted loop autoPlay playsInline preload="metadata" aria-hidden="true"
+              className="absolute inset-0 h-full w-full object-cover object-top" />
           )}
         </motion.div>
         {tilt && <motion.div aria-hidden="true" className="pointer-events-none absolute inset-0 mix-blend-soft-light" style={{ background: rim }} />}

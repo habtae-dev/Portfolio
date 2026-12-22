@@ -20,8 +20,22 @@ export default function Hero() {
   const socials = Object.entries(profile.socials || {}).filter(([k, v]) => v && SOCIALS[k]);
 
   return (
-    <section id="home" className="relative flex min-h-[100svh] items-center pb-16 pt-28">
-      <div className="container-x grid items-center gap-12 md:grid-cols-12">
+    <section id="home" className="relative flex min-h-[100svh] items-center overflow-hidden pb-16 pt-28">
+      {/* Small device (< md): portrait sits behind the typewriter/text block */}
+      <div className="pointer-events-none absolute inset-0 z-0 md:hidden" aria-hidden="true">
+        <AnimatedPortrait
+          priority
+          src={profile.portrait?.image}
+          clip={profile.portrait?.motionClip}
+          alt={profile.portrait?.alt || profile.name}
+          name={profile.name}
+          preset="static"
+          mobileBackdrop
+          className="h-full w-full"
+        />
+      </div>
+
+      <div className="container-x relative z-10 grid items-center gap-12 md:grid-cols-12">
         <div className="md:col-span-7">
           {profile.availability && (
             <p className="mb-8 inline-flex items-center gap-2 text-[15px] text-ink-soft">
@@ -77,7 +91,8 @@ export default function Hero() {
           )}
         </div>
 
-        <div className="mx-auto w-full max-w-sm md:col-span-5 md:max-w-none">
+        {/* Tablet & Desktop: normal card portrait */}
+        <div className="mx-auto hidden w-full max-w-sm md:col-span-5 md:block md:max-w-none">
           <AnimatedPortrait priority src={profile.portrait?.image} clip={profile.portrait?.motionClip}
             alt={profile.portrait?.alt || profile.name} name={profile.name} preset={profile.portrait?.motionPreset} />
         </div>
