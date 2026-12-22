@@ -1,0 +1,39 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { scroll-behavior: smooth; background: #FAF9F6; color: #111827; -webkit-text-size-adjust: 100%; }
+  body { @apply font-sans antialiased bg-canvas text-ink; font-feature-settings: 'kern', 'liga'; text-rendering: optimizeLegibility; }
+  ::selection { background: #2747D6; color: #fff; }
+  :focus-visible { outline: 2px solid #2747D6; outline-offset: 3px; border-radius: 6px; }
+  img { @apply select-none; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+}
+
+@layer components {
+  .container-x { @apply mx-auto w-full max-w-6xl px-5 md:px-8; }
+  .h-section { @apply font-display text-4xl md:text-5xl font-medium tracking-tight leading-[1.08] text-ink; }
+  .lede { @apply text-lg leading-relaxed text-ink-soft max-w-[62ch]; }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-[15px] font-medium transition-colors duration-200; }
+  .btn-primary { @apply btn bg-ink text-canvas hover:bg-cobalt; }
+  .btn-ghost { @apply btn border border-ink/20 text-ink hover:border-ink hover:bg-ink/[0.04]; }
+  .chip { @apply inline-flex items-center rounded-full border border-hairline bg-paper/70 px-3.5 py-1.5 text-sm text-ink-soft transition-colors hover:border-ink/40; }
+  .chip[aria-pressed='true'] { @apply border-ink bg-ink text-canvas; }
+  .field { @apply w-full rounded-lg border border-hairline bg-paper/80 px-4 py-3 text-[15px] text-ink placeholder:text-ink-muted/70 transition-colors focus:border-cobalt focus:outline-none focus:ring-2 focus:ring-cobalt/20; }
+  .sr-only-focusable:not(:focus) { @apply sr-only; }
+}
+
+/* Custom cursor: only enabled for fine pointers (class added by ExecutiveCursor) */
+html.custom-cursor, html.custom-cursor * { cursor: none !important; }
+html.custom-cursor input, html.custom-cursor textarea, html.custom-cursor select { cursor: text !important; }
+
+.portrait-sweep {
+  position: absolute; inset: 0; pointer-events: none; mix-blend-mode: soft-light;
+  background: linear-gradient(105deg, transparent 38%, rgba(255,255,255,.75) 50%, transparent 62%);
+}
+
+@layer components {
+  .btn-sm { @apply !px-4 !py-2 !text-sm; }
+  .btn-danger { @apply btn border border-red-200 text-red-700 hover:bg-red-50; }
+}

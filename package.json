@@ -1,0 +1,11 @@
+{
+  "name": "mern-3d-portfolio",
+  "private": true,
+  "scripts": {
+    "install:all": "npm --prefix server install && npm --prefix client install",
+    "seed": "npm --prefix server run seed",
+    "dev": "concurrently -n api,web -c blue,green \"npm --prefix server run dev\" \"npm --prefix client run dev\"",
+    "dev:api": "npm --prefix server run dev"
+  },
+  "devDependencies": { "concurrently": "^8.2.2" }
+}
