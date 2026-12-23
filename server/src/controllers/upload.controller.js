@@ -1,13 +1,17 @@
-import path from 'path';
 import { ApiError } from '../utils/asyncHandler.js';
+import { uploadToCloudinary } from '../middleware/upload.js';
 
-export const handleUpload = (req, res) => {
+export const handleUpload = async (req, res) => {
   if (!req.file) throw new ApiError(400, 'No file uploaded (field name must be "file")');
-  const sub = path.basename(path.dirname(req.file.path));
+
+  const uploaded = await uploadToCloudinary(req.file, 'portfolio');
+  const filename = uploaded.publicId.split('/').pop();
+
   res.status(201).json({
     success: true,
-    url: `/uploads/${sub}/${req.file.filename}`, // prefix with API origin on the client
-    filename: req.file.filename,
+    url: uploaded.url,
+    publicId: uploaded.publicId,
+    filename,
     size: req.file.size,
     mimetype: req.file.mimetype,
   });

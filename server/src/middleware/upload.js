@@ -1,31 +1,34 @@
 import multer from 'multer';
 import path from 'path';
-import fs from 'fs';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
+import { v2 as cloudinary } from 'cloudinary';
 
 export const UPLOAD_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../uploads');
 
 const EXT = {
-  'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/avif': '.avif',
-  'application/pdf': '.pdf', 'video/mp4': '.mp4', 'video/webm': '.webm',
+  'image/jpeg': '.jpg',
+  'image/png': '.png',
+  'image/webp': '.webp',
+  'image/avif': '.avif',
+  'application/pdf': '.pdf',
+  'video/mp4': '.mp4',
+  'video/webm': '.webm',
 };
 
-const storage = multer.diskStorage({
-  destination(req, file, cb) {
-    const sub = file.mimetype === 'application/pdf' ? 'resumes' : 'images';
-    const dir = path.join(UPLOAD_ROOT, sub);
-    fs.mkdirSync(dir, { recursive: true });
-    cb(null, dir);
-  },
-  filename(req, file, cb) {
-    // extension comes from the validated MIME type, never from the client filename
-    cb(null, `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${EXT[file.mimetype]}`);
-  },
-});
+let configured = false;
+function ensureCloudinaryConfig() {
+  if (configured) return;
+  cloudinary.config({
+    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+    api_key: process.env.CLOUDINARY_API_KEY,
+    api_secret: process.env.CLOUDINARY_API_SECRET,
+  });
+  configured = true;
+}
 
 const upload = multer({
-  storage,
+  storage: multer.memoryStorage(),
   limits: { fileSize: 12 * 1024 * 1024, files: 1 },
   fileFilter(req, file, cb) {
     if (EXT[file.mimetype]) return cb(null, true);
@@ -36,3 +39,37 @@ const upload = multer({
 });
 
 export const uploadSingle = upload.single('file');
+
+export function uploadToCloudinary(file, baseFolder = 'portfolio') {
+  if (!file?.buffer) {
+    return Promise.reject(new Error('Missing file buffer'));
+  }
+  ensureCloudinaryConfig();
+
+  const isPdf = file.mimetype === 'application/pdf';
+  const isVideo = file.mimetype.startsWith('video/');
+  const subFolder = isPdf ? 'resumes' : isVideo ? 'videos' : 'images';
+  const resourceType = isPdf ? 'raw' : isVideo ? 'video' : 'image';
+  const publicId = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}`;
+
+  return new Promise((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream(
+      {
+        folder: `${baseFolder}/${subFolder}`,
+        public_id: publicId,
+        resource_type: resourceType,
+      },
+      (err, result) => {
+        if (err) return reject(err);
+        resolve({
+          url: result.secure_url,
+          publicId: result.public_id,
+          resourceType: result.resource_type,
+          format: result.format,
+          bytes: result.bytes,
+        });
+      }
+    );
+    stream.end(file.buffer);
+  });
+}
